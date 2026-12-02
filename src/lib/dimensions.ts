@@ -4,6 +4,7 @@ export type Centimetres = {
 };
 
 const SIZE = /(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)/;
+const THREE_D = /(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)/;
 
 /**
  * The records print two measurements and do not say which is width.
@@ -14,6 +15,7 @@ export function canvasCentimetres(
   imageWidth: number,
   imageHeight: number,
 ): Centimetres | null {
+  if (THREE_D.test(size)) return null;
   const match = size.match(SIZE);
   if (!match || imageWidth <= 0 || imageHeight <= 0) return null;
   const a = Number(match[1]);
