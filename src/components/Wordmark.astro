@@ -1,4 +1,6 @@
 ---
+import HartafName from './HartafName.astro';
+
 interface Props {
   href?: string;
 }
@@ -7,4 +9,5 @@ const { href = '/' } = Astro.props;
 
 <a class="mark" href={href} aria-label="Gallery Hartaf">
   <span class="mark-glyph" aria-hidden="true">H</span>
+  <HartafName class="mark-word" />
 </a>

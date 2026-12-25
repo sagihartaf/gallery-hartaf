@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 type Work = {
   id: string;
@@ -8,6 +11,9 @@ type Work = {
   collectionTitle: string;
   width: number;
   height: number;
+  model?: string | null;
+  stand?: 'wall' | 'pedestal' | 'floor';
+  heightCm?: number | null;
 };
 
 type Collection = {
@@ -27,7 +33,10 @@ type Place = {
 };
 
 const SLOT_ARC = 2.55;
-const LOOK_AHEAD = 0.32;
+const CM_TO_UNITS = 0.0154;
+const PEDESTAL_HEIGHT = 0.82;
+const FLOOR_PLINTH_HEIGHT = 0.035;
+const SCULPTURE_INSET = 0.4;
 
 function readPayload(): Payload {
   const node = document.getElementById('rotunda-data');
@@ -35,8 +44,19 @@ function readPayload(): Payload {
   catch { return { collections: [] }; }
 }
 
-function ratioOf(work: Work) {
-  return Math.min(1.5, Math.max(0.55, work.width / Math.max(work.height, 1)));
+function hangSize(work: Work, maxWidth: number, maxHeight: number) {
+  const ratio = work.width / Math.max(work.height, 1);
+  let height = maxHeight;
+  let width = height * ratio;
+  if (width > maxWidth) {
+    width = maxWidth;
+    height = width / Math.max(ratio, 0.05);
+  }
+  if (height > maxHeight) {
+    height = maxHeight;
+    width = height * ratio;
+  }
+  return { width, height };
 }
 
 function makeLabel(artist: string, title: string, collection: string) {
@@ -142,11 +162,13 @@ export function mountRotunda() {
   const STEP = (Math.PI * 2) / Math.max(places.length, 1);
   const HANG_R = (places.length * SLOT_ARC) / (Math.PI * 2);
   const OUTER_R = HANG_R + 0.03;
-  const CAM_R = HANG_R - 2.3;
-  const INNER_R = Math.max(6.4, CAM_R - 2.3);
+  const INNER_R = Math.max(6.4, HANG_R - 4.6);
   const fogNear = HANG_R * 0.55;
   const fogFar = HANG_R * 1.85;
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let LOOK_AHEAD = 0.32;
+  let CAM_R = HANG_R - 2.3;
+  const mobileLayout = () => window.innerWidth < 721;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -186,16 +208,53 @@ export function mountRotunda() {
   loader.setCrossOrigin('anonymous');
 
   type Hang = {
-    mesh: THREE.Mesh;
+    mesh: THREE.Object3D;
     work?: Work;
     collection: Collection;
     kind: 'work' | 'plaque';
     placeIndex: number;
+    zoomDistance?: number;
+    lookDrop?: number;
+    hangWidth?: number;
+    hangHeight?: number;
+  };
+  type SculptureSlot = {
+    work: Work;
+    mount: THREE.Group;
+    hit: THREE.Mesh;
+    placeholder: THREE.Mesh;
+    loaded: boolean;
   };
   const hangings: Hang[] = [];
   const innerMeshes: THREE.Mesh[] = [];
   const innerLabels: THREE.MeshBasicMaterial[] = [];
   const innerLamps: THREE.Mesh[] = [];
+  const sculptureSlots: SculptureSlot[] = [];
+
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.02;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.92;
+  scene.add(new THREE.HemisphereLight(0xfff7ee, 0xc4bfb4, 0.78));
+  const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.18);
+  keyLight.position.set(2.4, 4.2, 2.8);
+  scene.add(keyLight);
+  const fillLight = new THREE.DirectionalLight(0xe8eef8, 0.42);
+  fillLight.position.set(-2.2, 2.4, -1.6);
+  scene.add(fillLight);
+
+  const plinthMat = new THREE.MeshStandardMaterial({
+    color: 0xf4f2ec,
+    roughness: 0.78,
+    metalness: 0.04,
+  });
+  const shadowMat = new THREE.MeshBasicMaterial({
+    color: 0x1a1a1a,
+    transparent: true,
+    opacity: 0.16,
+    depthWrite: false,
+  });
 
   places.forEach((place, index) => {
     const angle = index * STEP;
@@ -243,31 +302,105 @@ export function mountRotunda() {
       hangings.push({ mesh, collection: place.collection, kind: 'plaque', placeIndex: index });
     } else {
       const work = place.outer.work;
-      const ratio = ratioOf(work);
-      const height = 1.45;
-      const width = 1.45 * ratio;
-      const material = new THREE.MeshBasicMaterial({ color: 0xdddddd });
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
-      mesh.position.set(0, 1.6, 0.03);
-      outer.add(mesh);
-      hangings.push({ mesh, work, collection: place.collection, kind: 'work', placeIndex: index });
-      loader.load(work.src, (texture) => {
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = 4;
-        material.map = texture;
-        material.color.set(0xffffff);
-        material.needsUpdate = true;
-      });
-      const labelH = 0.5 * (256 / 512);
-      const label = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.5, labelH),
-        new THREE.MeshBasicMaterial({
-          map: makeLabel('Shmuel Hartaf', work.title, place.collection.title),
-          transparent: true,
-        }),
-      );
-      label.position.set(-width / 2 + 0.25, 1.6 - height / 2 - 0.1 - labelH / 2, 0.03);
-      outer.add(label);
+      if (work.model && work.stand && work.stand !== 'wall') {
+        const floorStand = work.stand === 'floor';
+        const plinthH = floorStand ? FLOOR_PLINTH_HEIGHT : PEDESTAL_HEIGHT;
+        const plinthW = floorStand ? 0.38 : 0.5;
+        const targetH = Math.max(0.18, (work.heightCm ?? 20) * CM_TO_UNITS);
+        const stand = new THREE.Group();
+        stand.position.set(0, 0, SCULPTURE_INSET);
+        outer.add(stand);
+
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(plinthW, plinthH, plinthW), plinthMat);
+        plinth.position.y = plinthH / 2;
+        stand.add(plinth);
+
+        const shadow = new THREE.Mesh(new THREE.CircleGeometry(plinthW * 0.72, 28), shadowMat);
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.y = 0.006;
+        stand.add(shadow);
+
+        const mount = new THREE.Group();
+        mount.position.y = plinthH;
+        stand.add(mount);
+
+        const placeholder = new THREE.Mesh(
+          new THREE.BoxGeometry(plinthW * 0.42, targetH, plinthW * 0.42),
+          new THREE.MeshStandardMaterial({
+            color: 0xd8d4cc,
+            roughness: 0.9,
+            metalness: 0.05,
+            transparent: true,
+            opacity: 0.28,
+          }),
+        );
+        placeholder.position.y = targetH / 2;
+        mount.add(placeholder);
+
+        const hitH = plinthH + targetH + 0.12;
+        const hit = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.max(plinthW, 1.15), hitH, Math.max(plinthW, 1.15)),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+        );
+        hit.position.y = hitH / 2;
+        stand.add(hit);
+
+        const labelH = 0.5 * (256 / 512);
+        const label = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.5, labelH),
+          new THREE.MeshBasicMaterial({
+            map: makeLabel('Shmuel Hartaf', work.title, place.collection.title),
+            transparent: true,
+          }),
+        );
+        label.position.set(0, floorStand ? 0.22 : 0.28, plinthW / 2 + 0.012);
+        stand.add(label);
+
+        hangings.push({
+          mesh: hit,
+          work,
+          collection: place.collection,
+          kind: 'work',
+          placeIndex: index,
+          zoomDistance: floorStand ? 1.85 : 1.55,
+          lookDrop: floorStand ? 0.12 : 0.04,
+          hangWidth: Math.max(plinthW, 1.15),
+          hangHeight: hitH,
+        });
+        sculptureSlots.push({ work, mount, hit, placeholder, loaded: false });
+      } else {
+        const { width, height } = hangSize(work, SLOT_ARC - 0.28, 1.45);
+        const material = new THREE.MeshBasicMaterial({ color: 0xdddddd });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+        mesh.position.set(0, 1.6, 0.03);
+        outer.add(mesh);
+        hangings.push({
+          mesh,
+          work,
+          collection: place.collection,
+          kind: 'work',
+          placeIndex: index,
+          hangWidth: width,
+          hangHeight: height,
+        });
+        loader.load(work.src, (texture) => {
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.anisotropy = 4;
+          material.map = texture;
+          material.color.set(0xffffff);
+          material.needsUpdate = true;
+        });
+        const labelH = 0.5 * (256 / 512);
+        const label = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.5, labelH),
+          new THREE.MeshBasicMaterial({
+            map: makeLabel('Shmuel Hartaf', work.title, place.collection.title),
+            transparent: true,
+          }),
+        );
+        label.position.set(-width / 2 + 0.25, 1.6 - height / 2 - 0.1 - labelH / 2, 0.03);
+        outer.add(label);
+      }
     }
 
     if (place.inner) {
@@ -293,14 +426,20 @@ export function mountRotunda() {
       inner.add(innerLamp);
       innerLamps.push(innerLamp);
 
-      const ratio = ratioOf(work);
-      const height = Math.min(1.305, (STEP * 14.8 - 0.7) / ratio);
-      const width = height * ratio;
+      const { width, height } = hangSize(work, Math.max(0.7, INNER_R * STEP - 0.22), 1.305);
       const material = new THREE.MeshBasicMaterial({ color: 0xdddddd, transparent: true });
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
       mesh.position.set(0, 1.6, 0.03);
       inner.add(mesh);
-      hangings.push({ mesh, work, collection: place.collection, kind: 'work', placeIndex: index });
+      hangings.push({
+        mesh,
+        work,
+        collection: place.collection,
+        kind: 'work',
+        placeIndex: index,
+        hangWidth: width,
+        hangHeight: height,
+      });
       innerMeshes.push(mesh);
       loader.load(work.src, (texture) => {
         texture.colorSpace = THREE.SRGBColorSpace;
@@ -350,6 +489,36 @@ export function mountRotunda() {
 
   function lookAngleNow() {
     return angle + LOOK_AHEAD + 0.25 * lookX;
+  }
+
+  function fitDistance(item: Hang) {
+    const width = item.hangWidth ?? 1.2;
+    const height = item.hangHeight ?? 1.45;
+    const mobile = mobileLayout();
+    const vFov = THREE.MathUtils.degToRad(camera.fov);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * Math.max(camera.aspect, 0.2));
+    const sculpture = item.lookDrop != null;
+    const vMargin = mobile ? (sculpture ? 1.7 : 1.62) : 1.16;
+    const hMargin = mobile ? (sculpture ? 1.32 : 1.28) : 1.12;
+    const distH = (height * vMargin) / 2 / Math.tan(vFov / 2);
+    const distW = (width * hMargin) / 2 / Math.tan(hFov / 2);
+    return Math.max(distH, distW, mobile ? 1.7 : 1.45);
+  }
+
+  function setZoomed(next: Hang | null) {
+    zoomed = next;
+    document.documentElement.dataset.zoomed = next ? 'true' : 'false';
+    if (!hint) return;
+    const mobile = window.innerWidth < 721;
+    if (next) {
+      hint.innerHTML = mobile
+        ? 'Tap the work to open it<span>Tap away to step back</span>'
+        : 'Click the work to open it<span>Esc or click away to step back</span>';
+    } else {
+      hint.innerHTML = mobile
+        ? 'Swipe to walk round<span>Tap a work to look closer</span>'
+        : 'Scroll or drag to walk round<span>Click a work to look closer</span>';
+    }
   }
 
   function centeredHang(): Hang | null {
@@ -422,9 +591,12 @@ export function mountRotunda() {
   function resize() {
     const width = window.innerWidth;
     const height = window.innerHeight;
+    const mobile = mobileLayout();
+    LOOK_AHEAD = mobile ? 0.04 : 0.32;
+    CAM_R = HANG_R - (mobile ? 3.85 : 2.3);
     renderer.setSize(width, height, false);
     camera.aspect = width / Math.max(height, 1);
-    camera.fov = 62;
+    camera.fov = mobile ? 70 : 62;
     camera.updateProjectionMatrix();
   }
 
@@ -447,8 +619,15 @@ export function mountRotunda() {
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const found = raycaster.intersectObjects(hangings.map((item) => item.mesh), false)[0];
-    return hangings.find((item) => item.mesh === found?.object) ?? null;
+    const found = raycaster.intersectObjects(hangings.map((item) => item.mesh), true)[0];
+    if (!found) return null;
+    let node: THREE.Object3D | null = found.object;
+    while (node) {
+      const match = hangings.find((item) => item.mesh === node);
+      if (match) return match;
+      node = node.parent;
+    }
+    return null;
   }
 
   canvas.addEventListener('pointerdown', (event) => {
@@ -474,7 +653,7 @@ export function mountRotunda() {
       lastX = event.clientX;
       lastY = event.clientY;
       lastMove = performance.now();
-      zoomed = null;
+      setZoomed(null);
     } else if (window.matchMedia('(hover: hover)').matches) {
       const item = hit(event);
       if (pill) {
@@ -489,10 +668,10 @@ export function mountRotunda() {
     if (performance.now() - lastMove < 80) target -= velocity * 0.004;
     const item = hit(event);
     if (!item) {
-      zoomed = null;
+      setZoomed(null);
       if (hint) hint.innerHTML = window.innerWidth < 721
-        ? 'Swipe to walk round<span>Tap a painting to look closer</span>'
-        : 'Scroll or drag to walk round<span>Click a painting to look closer</span>';
+        ? 'Swipe to walk round<span>Tap a work to look closer</span>'
+        : 'Scroll or drag to walk round<span>Click a work to look closer</span>';
       return;
     }
     if (item.kind === 'plaque') {
@@ -503,17 +682,19 @@ export function mountRotunda() {
       window.location.href = item.work.href;
       return;
     }
-    zoomed = item;
-    if (hint) hint.innerHTML = 'Click the painting to open it<span>Esc or click away to step back</span>';
+    setZoomed(item);
+    if (hint) hint.innerHTML = window.innerWidth < 721
+      ? 'Tap the work to open it<span>Tap away to step back</span>'
+      : 'Click the work to open it<span>Esc or click away to step back</span>';
   });
   canvas.addEventListener('wheel', (event) => {
     event.preventDefault();
     target += Math.max(-120, Math.min(120, event.deltaY + event.deltaX)) * 0.0009;
-    zoomed = null;
+    setZoomed(null);
   }, { passive: false });
 
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') zoomed = null;
+    if (event.key === 'Escape') setZoomed(null);
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') target += STEP * 2;
     if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') target -= STEP * 2;
   });
@@ -534,14 +715,27 @@ export function mountRotunda() {
     const bob = reduce ? 0 : Math.sin(t * 1.4) * 0.012;
     camPos.set(Math.sin(angle) * CAM_R, 1.55 + bob, Math.cos(angle) * CAM_R);
     const lookAngle = lookAngleNow();
-    lookPos.set(Math.sin(lookAngle) * CAM_R, 1.5 + 0.25 * lookY, Math.cos(lookAngle) * CAM_R);
+    const lookR = mobileLayout() ? HANG_R : CAM_R;
+    const sculptureFocus = Boolean(centeredHang()?.lookDrop != null);
+    const lookHeight = mobileLayout() ? (sculptureFocus ? 0.54 : 1.72) : 1.5;
+    lookPos.set(Math.sin(lookAngle) * lookR, lookHeight + 0.25 * lookY, Math.cos(lookAngle) * lookR);
+    if (mobileLayout() && sculptureFocus && !zoomed) {
+      const closer = HANG_R - 2.95;
+      camPos.set(Math.sin(angle) * closer, 1.22 + bob, Math.cos(angle) * closer);
+    }
 
     if (zoomed) {
       zoomed.mesh.getWorldPosition(worldPos);
       zoomed.mesh.getWorldDirection(worldDir);
-      camPos.copy(worldPos).addScaledVector(worldDir, 2.2);
+      const distance = Math.max(zoomed.zoomDistance ?? 2.2, fitDistance(zoomed));
+      camPos.copy(worldPos).addScaledVector(worldDir, distance);
       lookPos.copy(worldPos);
-      lookPos.y -= 0.3;
+      lookPos.y -= zoomed.lookDrop ?? 0.3;
+      if (mobileLayout()) {
+        const lift = zoomed.lookDrop != null ? 0.22 : 0.1;
+        camPos.y += lift;
+        lookPos.y += lift * 0.35;
+      }
     }
 
     if (camSmooth.lengthSq() === 0 || snapCamera) {
@@ -599,7 +793,7 @@ export function mountRotunda() {
       paused = true;
       lookX = 0;
       lookY = 0;
-      zoomed = null;
+      setZoomed(null);
       angle = item.placeIndex * STEP - LOOK_AHEAD;
       target = angle;
       snapCamera = true;
@@ -617,12 +811,98 @@ export function mountRotunda() {
         angle,
       };
     },
+    sculptures() {
+      return sculptureSlots.map((slot) => ({
+        id: slot.work.id,
+        loaded: slot.loaded,
+        stand: slot.work.stand ?? 'wall',
+      }));
+    },
+    pointFor(id: string) {
+      const item = hangings.find((hang) => hang.work?.id === id);
+      if (!item) return null;
+      const pos = new THREE.Vector3();
+      item.mesh.getWorldPosition(pos);
+      pos.project(camera);
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: rect.left + (pos.x * 0.5 + 0.5) * rect.width,
+        y: rect.top + (-pos.y * 0.5 + 0.5) * rect.height,
+      };
+    },
   };
   (window as Window & { __hartafWalk?: typeof walkApi }).__hartafWalk = walkApi;
+
+  function groundModel(root: THREE.Object3D, targetHeight: number) {
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root);
+    const size = box.getSize(new THREE.Vector3());
+    const scale = targetHeight / Math.max(size.y, 0.0001);
+    root.scale.setScalar(scale);
+    root.updateMatrixWorld(true);
+    const fitted = new THREE.Box3().setFromObject(root);
+    const center = fitted.getCenter(new THREE.Vector3());
+    root.position.x -= center.x;
+    root.position.z -= center.z;
+    root.position.y -= fitted.min.y;
+  }
+
+  function prepareModel(root: THREE.Object3D) {
+    root.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.frustumCulled = true;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of materials) {
+        const std = material as THREE.MeshStandardMaterial;
+        if ('envMapIntensity' in std) std.envMapIntensity = 1.15;
+        if ('metalness' in std && std.metalness < 0.35) std.metalness = Math.max(std.metalness, 0.55);
+        if ('roughness' in std) std.roughness = Math.min(std.roughness ?? 0.45, 0.48);
+        std.needsUpdate = true;
+      }
+    });
+  }
+
+  async function loadSculptures() {
+    if (sculptureSlots.length === 0) return;
+    const draco = new DRACOLoader();
+    draco.setDecoderPath('/draco/');
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(draco);
+    for (const slot of sculptureSlots) {
+      const url = slot.work.model;
+      if (!url) continue;
+      try {
+        const gltf = await gltfLoader.loadAsync(url);
+        const model = gltf.scene;
+        prepareModel(model);
+        groundModel(model, Math.max(0.18, (slot.work.heightCm ?? 20) * CM_TO_UNITS));
+        slot.mount.add(model);
+        slot.placeholder.visible = false;
+        slot.loaded = true;
+      } catch (error) {
+        console.error(`Could not load sculpture ${slot.work.id}`, error);
+        const fallbackMat = new THREE.MeshBasicMaterial({ color: 0xdddddd });
+        const fallback = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), fallbackMat);
+        fallback.position.set(0, (slot.work.heightCm ?? 20) * CM_TO_UNITS * 0.5, 0.12);
+        slot.mount.add(fallback);
+        loader.load(slot.work.src, (texture) => {
+          texture.colorSpace = THREE.SRGBColorSpace;
+          fallbackMat.map = texture;
+          fallbackMat.color.set(0xffffff);
+          fallbackMat.needsUpdate = true;
+        });
+      }
+    }
+    draco.dispose();
+  }
 
   resize();
   window.addEventListener('resize', resize);
   requestAnimationFrame(frame);
+  requestAnimationFrame(() => {
+    void loadSculptures();
+  });
 }
 
 mountRotunda();

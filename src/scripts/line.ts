@@ -41,13 +41,64 @@ export function mountLine() {
   let lastX = 0;
   let lastT = 0;
   let speed = 0;
+  let dragStartOffset = 0;
+  let snapping = false;
+  let snapFrom = 0;
+  let snapTo = 0;
+  let snapStart = 0;
+  let wheelAccum = 0;
+  let wheelLockedUntil = 0;
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SNAP_MS = 220;
+  const FLICK_SPEED = 0.28;
+  const WHEEL_THRESHOLD = 18;
+
+  function currentSpacing() {
+    const width = stage.clientWidth;
+    const collection = stage.dataset.lineMode === 'collection';
+    return width < 720
+      ? Math.max(width * 0.86, 300)
+      : collection
+        ? Math.min(520, Math.max(400, width / 2.85))
+        : Math.min(420, Math.max(300, width / 3.55));
+  }
+
+  function nearestSnap(value: number, spacing = currentSpacing()) {
+    return Math.round(value / spacing) * spacing;
+  }
+
+  function activeIndex() {
+    const width = stage.clientWidth;
+    return prints.reduce((best, print, index) => {
+      const x = Number(print.link.dataset.x || 0);
+      const dist = Math.abs(x - width / 2);
+      return dist < best.dist ? { dist, index } : best;
+    }, { dist: Infinity, index: 0 });
+  }
+
+  function beginSnap(to: number) {
+    snapFrom = offset;
+    snapTo = to;
+    target = to;
+    snapStart = performance.now();
+    snapping = true;
+    if (reduce) {
+      offset = to;
+      snapping = false;
+    }
+  }
+
+  function snapBy(step: number) {
+    const spacing = currentSpacing();
+    beginSnap(nearestSnap(snapping ? target : offset, spacing) + step * spacing);
+  }
 
   function layout() {
     const width = stage.clientWidth;
     const height = stage.clientHeight;
     const sag = height * 0.075;
-    const midY = height * 0.34;
+    const collection = stage.dataset.lineMode === 'collection';
+    const midY = height * (stage.clientWidth < 720 && collection ? 0.42 : 0.34);
     const points: string[] = [];
     for (let i = 0; i <= 60; i++) {
       const x = (i / 60) * width;
@@ -57,12 +108,7 @@ export function mountLine() {
     }
     wire?.setAttribute('d', points.join(' '));
 
-    const collection = stage.dataset.lineMode === 'collection';
-    const spacing = width < 720
-      ? Math.max(width * 0.86, 300)
-      : collection
-        ? Math.min(520, Math.max(400, width / 2.85))
-        : Math.min(420, Math.max(300, width / 3.55));
+    const spacing = currentSpacing();
     const total = items.length * spacing;
     prints.forEach((print, index) => {
       let raw = index * spacing + offset;
@@ -79,11 +125,7 @@ export function mountLine() {
       print.link.style.zIndex = String(Math.round(centre * 10));
     });
 
-    const active = prints.reduce((best, print, index) => {
-      const x = Number(print.link.dataset.x || 0);
-      const dist = Math.abs(x - width / 2);
-      return dist < best.dist ? { dist, index } : best;
-    }, { dist: Infinity, index: 0 });
+    const active = activeIndex();
     const current = items[active.index];
     if (title && current) {
       const priced = current.price && (current.price.startsWith('$') || current.price === 'Sold');
@@ -99,12 +141,37 @@ export function mountLine() {
 
   let downX = 0;
   let dragged = false;
+  function endDrag(event: PointerEvent, allowOpen: boolean) {
+    if (!dragging) return;
+    dragging = false;
+    stage.classList.remove('is-dragging');
+    const spacing = currentSpacing();
+    const startSnap = nearestSnap(dragStartOffset, spacing);
+    const delta = offset - dragStartOffset;
+    const flick = Math.abs(speed) > FLICK_SPEED;
+    const farEnough = Math.abs(delta) > Math.max(28, spacing * 0.18);
+    if (dragged && (flick || farEnough)) {
+      const dir = (flick ? speed : delta) >= 0 ? 1 : -1;
+      beginSnap(startSnap + dir * spacing);
+    } else {
+      beginSnap(startSnap);
+    }
+    speed *= 0.35;
+    if (!allowOpen || dragged) return;
+    const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('.hang-print');
+    if (link) window.location.href = link.href;
+  }
+
   stage.addEventListener('pointerdown', (event) => {
     dragging = true;
     dragged = false;
+    snapping = false;
     downX = event.clientX;
     lastX = event.clientX;
     lastT = performance.now();
+    dragStartOffset = offset;
+    target = offset;
+    speed = 0;
     stage.classList.add('is-dragging');
     stage.setPointerCapture(event.pointerId);
   });
@@ -113,30 +180,71 @@ export function mountLine() {
     const dx = event.clientX - lastX;
     if (Math.abs(event.clientX - downX) > 6) dragged = true;
     target += dx;
+    offset = target;
     const now = performance.now();
     speed = dx / Math.max(16, now - lastT);
     lastX = event.clientX;
     lastT = now;
   });
-  stage.addEventListener('pointerup', (event) => {
-    dragging = false;
-    stage.classList.remove('is-dragging');
-    target += speed * 40;
-    if (dragged) return;
-    const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('.hang-print');
-    if (link) window.location.href = link.href;
-  });
+  stage.addEventListener('pointerup', (event) => endDrag(event, true));
+  stage.addEventListener('pointercancel', (event) => endDrag(event, false));
   stage.addEventListener('click', (event) => {
     if (dragged) event.preventDefault();
   }, true);
-  stage.addEventListener('wheel', (event) => {
-    event.preventDefault();
-    target -= event.deltaY * 0.85;
-    speed = -event.deltaY * 0.01;
-  }, { passive: false });
+  function lineActive() {
+    return document.documentElement.dataset.view !== 'list' && stage.isConnected;
+  }
 
-  function tick() {
-    offset += (target - offset) * 0.12;
+  function onWheel(event: WheelEvent) {
+    if (!lineActive()) return;
+    event.preventDefault();
+    const now = performance.now();
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    wheelAccum += delta;
+    if (now < wheelLockedUntil) return;
+    if (Math.abs(wheelAccum) < WHEEL_THRESHOLD) return;
+    snapBy(wheelAccum > 0 ? -1 : 1);
+    wheelAccum = 0;
+    wheelLockedUntil = now + SNAP_MS + 40;
+  }
+
+  function onKey(event: KeyboardEvent) {
+    if (!lineActive()) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      snapBy(-1);
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      snapBy(1);
+    }
+  }
+
+  window.addEventListener('wheel', onWheel, { passive: false });
+  window.addEventListener('keydown', onKey);
+
+  window.addEventListener('resize', () => {
+    if (dragging) return;
+    beginSnap(nearestSnap(offset));
+  });
+
+  function tick(now: number) {
+    if (!dragging && snapping) {
+      const t = Math.min(1, (now - snapStart) / SNAP_MS);
+      const eased = 1 - (1 - t) ** 3;
+      offset = snapFrom + (snapTo - snapFrom) * eased;
+      if (t >= 1) {
+        offset = snapTo;
+        target = snapTo;
+        snapping = false;
+      }
+    } else if (!dragging && !snapping) {
+      const snap = nearestSnap(offset);
+      if (Math.abs(offset - snap) > 0.4) beginSnap(snap);
+      else offset = snap;
+    }
+
     const drive = Math.max(-0.42, Math.min(0.42, speed * 2.4));
     let avg = 0;
     prints.forEach((print) => {
@@ -152,10 +260,40 @@ export function mountLine() {
       avg += Math.abs(print.angle);
     });
     if (swayFill) swayFill.style.transform = `scaleX(${Math.min(1, avg / prints.length / 0.28)})`;
-    speed *= 0.92;
+    speed *= 0.86;
     layout();
     requestAnimationFrame(tick);
   }
+
+  const lineApi = {
+    state() {
+      const width = stage.clientWidth;
+      const active = activeIndex();
+      const print = prints[active.index];
+      const x = Number(print?.link.dataset.x || 0);
+      return {
+        index: active.index,
+        count: items.length,
+        id: items[active.index]?.id ?? '',
+        title: items[active.index]?.title ?? '',
+        offset,
+        target,
+        spacing: currentSpacing(),
+        width,
+        centerX: x,
+        drift: x - width / 2,
+        snapping,
+        dragging,
+      };
+    },
+    snapNext() {
+      snapBy(-1);
+    },
+    snapPrev() {
+      snapBy(1);
+    },
+  };
+  (window as Window & { __hartafLine?: typeof lineApi }).__hartafLine = lineApi;
 
   layout();
   requestAnimationFrame(tick);

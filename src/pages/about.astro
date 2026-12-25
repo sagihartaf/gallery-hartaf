@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
+import HartafName from '../components/HartafName.astro';
 import { artistStatement } from '../content/artist-statement';
 import { aboutJsonLd } from '../lib/seo';
 import { enquireHref, gallery, whatsappHref } from '../lib/contact';
@@ -25,9 +26,9 @@ const jsonLd = Astro.site ? aboutJsonLd(Astro.site, description) : undefined;
   <article>
     <header class="info-hero">
       <div class="info-name">
-        <p class="alias">“Hartaf”</p>
+        <p class="alias">“<HartafName />”</p>
         <p class="first">Shmuel</p>
-        <p class="last">Hartaf</p>
+        <p class="last"><HartafName /></p>
         <Image
           class="info-portrait"
           src={atWork}
@@ -39,7 +40,7 @@ const jsonLd = Astro.site ? aboutJsonLd(Astro.site, description) : undefined;
     </header>
 
     <div class="info-bio">
-      <p>Shmuel Hartaf paints in southern Israel. Oil, acrylic, and mixed media: harbours, motors, cities, portraits, and large abstract canvases.</p>
+      <p>Shmuel <HartafName /> paints in southern Israel. Oil, acrylic, and mixed media: harbours, motors, cities, portraits, and large abstract canvases.</p>
       {artistStatement.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
     </div>
 
