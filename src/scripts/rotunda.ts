@@ -26,11 +26,8 @@ type Place = {
   inner?: Work;
 };
 
-const STEP = 2.5 / 12;
-const CAM_R = 9.7;
-const OUTER_R = 12;
-const INNER_R = 7.4;
-const HANG_R = 11.97;
+const SLOT_ARC = 2.55;
+const LOOK_AHEAD = 0.32;
 
 function readPayload(): Payload {
   const node = document.getElementById('rotunda-data');
@@ -118,18 +115,10 @@ function lampTexture() {
 function buildPlaces(collections: Collection[]): Place[] {
   const places: Place[] = [];
   for (const collection of collections) {
-    const prints = collection.works.slice(0, 8);
-    const outerLimit = prints.length <= 2 ? prints.length : prints.length <= 5 ? Math.max(2, prints.length - 2) : 5;
-    const outer = prints.slice(0, outerLimit);
-    const inner = prints.slice(outerLimit);
-    const slots: Place['outer'][] = [{ kind: 'plaque' }, ...outer.map((work) => ({ kind: 'work' as const, work }))];
-    slots.forEach((slot, index) => {
-      places.push({
-        collection,
-        outer: slot,
-        inner: index % 2 === 0 ? inner[index / 2] : undefined,
-      });
-    });
+    places.push({ collection, outer: { kind: 'plaque' } });
+    for (const work of collection.works) {
+      places.push({ collection, outer: { kind: 'work', work } });
+    }
   }
   return places;
 }
@@ -150,6 +139,13 @@ export function mountRotunda() {
   const collections = payload.collections;
   if (collections.length === 0) return;
   const places = buildPlaces(collections);
+  const STEP = (Math.PI * 2) / Math.max(places.length, 1);
+  const HANG_R = (places.length * SLOT_ARC) / (Math.PI * 2);
+  const OUTER_R = HANG_R + 0.03;
+  const CAM_R = HANG_R - 2.3;
+  const INNER_R = Math.max(6.4, CAM_R - 2.3);
+  const fogNear = HANG_R * 0.55;
+  const fogFar = HANG_R * 1.85;
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
@@ -157,7 +153,7 @@ export function mountRotunda() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 60);
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, Math.max(60, HANG_R * 4));
   const dark = () => document.documentElement.getAttribute('data-theme') === 'dark';
 
   const floorMat = new THREE.MeshBasicMaterial({ color: 0xd3d1cb, side: THREE.DoubleSide });
@@ -165,7 +161,7 @@ export function mountRotunda() {
   const innerMat = new THREE.MeshBasicMaterial({ color: 0xf4f3ef, side: THREE.FrontSide, transparent: true });
   const ceilingMat = new THREE.MeshBasicMaterial({ color: 0xf0efeb, side: THREE.DoubleSide });
 
-  const floor = new THREE.Mesh(new THREE.RingGeometry(7.2, 12.2, 160), floorMat);
+  const floor = new THREE.Mesh(new THREE.RingGeometry(INNER_R - 0.2, OUTER_R + 0.2, 160), floorMat);
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
 
@@ -182,7 +178,7 @@ export function mountRotunda() {
   ceiling.position.y = 3.6;
   scene.add(ceiling);
 
-  scene.fog = new THREE.Fog(0xf0efeb, 8, 24);
+  scene.fog = new THREE.Fog(0xf0efeb, fogNear, fogFar);
   scene.background = new THREE.Color(0xf0efeb);
 
   const glowMap = lampTexture();
@@ -194,6 +190,7 @@ export function mountRotunda() {
     work?: Work;
     collection: Collection;
     kind: 'work' | 'plaque';
+    placeIndex: number;
   };
   const hangings: Hang[] = [];
   const innerMeshes: THREE.Mesh[] = [];
@@ -243,7 +240,7 @@ export function mountRotunda() {
       );
       mesh.position.set(0, 1.55, 0.03);
       outer.add(mesh);
-      hangings.push({ mesh, collection: place.collection, kind: 'plaque' });
+      hangings.push({ mesh, collection: place.collection, kind: 'plaque', placeIndex: index });
     } else {
       const work = place.outer.work;
       const ratio = ratioOf(work);
@@ -253,7 +250,7 @@ export function mountRotunda() {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
       mesh.position.set(0, 1.6, 0.03);
       outer.add(mesh);
-      hangings.push({ mesh, work, collection: place.collection, kind: 'work' });
+      hangings.push({ mesh, work, collection: place.collection, kind: 'work', placeIndex: index });
       loader.load(work.src, (texture) => {
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.anisotropy = 4;
@@ -303,7 +300,7 @@ export function mountRotunda() {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
       mesh.position.set(0, 1.6, 0.03);
       inner.add(mesh);
-      hangings.push({ mesh, work, collection: place.collection, kind: 'work' });
+      hangings.push({ mesh, work, collection: place.collection, kind: 'work', placeIndex: index });
       innerMeshes.push(mesh);
       loader.load(work.src, (texture) => {
         texture.colorSpace = THREE.SRGBColorSpace;
@@ -333,6 +330,8 @@ export function mountRotunda() {
   let zoomed: Hang | null = null;
   let lookX = 0;
   let lookY = 0;
+  let paused = false;
+  let snapCamera = false;
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const pill = document.querySelector<HTMLElement>('[data-look-pill]');
@@ -349,13 +348,33 @@ export function mountRotunda() {
     return ((index % count) + count) % count;
   }
 
+  function lookAngleNow() {
+    return angle + LOOK_AHEAD + 0.25 * lookX;
+  }
+
+  function centeredHang(): Hang | null {
+    const look = lookAngleNow();
+    let nearest = hangings[0] ?? null;
+    let nearestDelta = Infinity;
+    for (const item of hangings) {
+      const placeAngle = item.placeIndex * STEP;
+      let delta = Math.abs(placeAngle - look) % (Math.PI * 2);
+      if (delta > Math.PI) delta = Math.PI * 2 - delta;
+      if (delta < nearestDelta) {
+        nearestDelta = delta;
+        nearest = item;
+      }
+    }
+    return nearest;
+  }
+
   function currentCollection() {
-    const index = wrapIndex(Math.round((angle + 0.25) / STEP));
-    return places[index]?.collection ?? collections[0];
+    return centeredHang()?.collection ?? collections[0];
   }
 
   function walkToCollection(direction: number) {
-    let slot = Math.round(target / STEP);
+    const centered = centeredHang();
+    let slot = centered?.placeIndex ?? Math.round(target / STEP);
     const current = places[wrapIndex(slot)]?.collection.id;
     const limit = places.length + 2;
     let steps = 0;
@@ -376,7 +395,7 @@ export function mountRotunda() {
         steps += 1;
       }
     }
-    target = slot * STEP - 0.3;
+    target = slot * STEP - LOOK_AHEAD;
   }
 
   function smoothstep(value: number, edge0: number, edge1: number) {
@@ -385,9 +404,19 @@ export function mountRotunda() {
   }
 
   function setCaption() {
-    const collection = currentCollection();
-    if (caption) caption.textContent = collection.title;
+    const hang = centeredHang();
+    const collection = hang?.collection ?? collections[0];
+    if (caption) {
+      caption.textContent = collection.title;
+      caption.dataset.collection = collection.id;
+      caption.dataset.work = hang?.work?.id ?? '';
+      caption.dataset.kind = hang?.kind ?? '';
+    }
     if (enter) enter.href = collection.href;
+    canvas.dataset.walkCollection = collection.id;
+    canvas.dataset.walkTitle = collection.title;
+    canvas.dataset.walkWork = hang?.work?.id ?? '';
+    canvas.dataset.walkKind = hang?.kind ?? '';
   }
 
   function resize() {
@@ -402,7 +431,7 @@ export function mountRotunda() {
   function themePaint() {
     const isDark = dark();
     scene.background = new THREE.Color(isDark ? 0x11151f : 0xf0efeb);
-    scene.fog = new THREE.Fog(isDark ? 0x11151f : 0xf0efeb, 8, 24);
+    scene.fog = new THREE.Fog(isDark ? 0x11151f : 0xf0efeb, fogNear, fogFar);
     floorMat.color.set(isDark ? 0x2a2a2e : 0xd3d1cb);
     outerMat.color.set(isDark ? 0xe9e7e1 : 0xfbfaf7);
     innerMat.color.set(isDark ? 0xe2e0da : 0xf4f3ef);
@@ -500,11 +529,11 @@ export function mountRotunda() {
     const dt = Math.min((now - lastFrame) / 1000, 1 / 30);
     lastFrame = now;
     const t = (now - start) / 1000;
-    if (!zoomed && !reduce) target += 0.03 * dt * 0.25;
+    if (!zoomed && !reduce && !paused) target += 0.03 * dt * 0.25;
     angle += (target - angle) * Math.min(1, 2.4 * dt);
     const bob = reduce ? 0 : Math.sin(t * 1.4) * 0.012;
     camPos.set(Math.sin(angle) * CAM_R, 1.55 + bob, Math.cos(angle) * CAM_R);
-    const lookAngle = angle + 0.32 + 0.25 * lookX;
+    const lookAngle = lookAngleNow();
     lookPos.set(Math.sin(lookAngle) * CAM_R, 1.5 + 0.25 * lookY, Math.cos(lookAngle) * CAM_R);
 
     if (zoomed) {
@@ -515,9 +544,10 @@ export function mountRotunda() {
       lookPos.y -= 0.3;
     }
 
-    if (camSmooth.lengthSq() === 0) {
+    if (camSmooth.lengthSq() === 0 || snapCamera) {
       camSmooth.copy(camPos);
       lookSmooth.copy(lookPos);
+      snapCamera = false;
     }
     const follow = Math.min(1, dt * (zoomed ? 8 : 6));
     camSmooth.lerp(camPos, follow);
@@ -542,6 +572,53 @@ export function mountRotunda() {
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
+
+  const walkApi = {
+    pause() {
+      paused = true;
+      lookX = 0;
+      lookY = 0;
+    },
+    resume() {
+      paused = false;
+    },
+    works() {
+      return hangings
+        .filter((item) => item.kind === 'work' && item.work)
+        .map((item) => ({
+          id: item.work!.id,
+          title: item.work!.title,
+          collection: item.collection.id,
+          collectionTitle: item.collection.title,
+          placeIndex: item.placeIndex,
+        }));
+    },
+    centerWork(id: string) {
+      const item = hangings.find((hang) => hang.work?.id === id);
+      if (!item) return false;
+      paused = true;
+      lookX = 0;
+      lookY = 0;
+      zoomed = null;
+      angle = item.placeIndex * STEP - LOOK_AHEAD;
+      target = angle;
+      snapCamera = true;
+      return true;
+    },
+    state() {
+      const hang = centeredHang();
+      return {
+        caption: caption?.textContent ?? '',
+        collection: hang?.collection.id ?? '',
+        collectionTitle: hang?.collection.title ?? '',
+        workId: hang?.work?.id ?? '',
+        workTitle: hang?.work?.title ?? '',
+        kind: hang?.kind ?? '',
+        angle,
+      };
+    },
+  };
+  (window as Window & { __hartafWalk?: typeof walkApi }).__hartafWalk = walkApi;
 
   resize();
   window.addEventListener('resize', resize);

@@ -19,7 +19,7 @@ The site is at [http://127.0.0.1:4387](http://127.0.0.1:4387).
 | --- | --- |
 | `/` | Home: a full-screen slider of every painting, then a short selection |
 | `/paintings` | Every painting, with the series filters |
-| `/paintings/series/machines` | Series filter. Also `ports`, `cities`, `abstract`, `portrait` |
+| `/paintings/series/motors` | Series filter. Also `ports`, `cities`, `abstract`, `portrait` |
 | `/objects`, `/furniture`, `/food` | Those categories. Empty until works are added |
 | `/works/bmw-engine` | One work, with the previous and the next |
 | `/about` | The artist, a statement, and the studio |
@@ -76,7 +76,7 @@ Put the photograph at `src/assets/artworks/my-painting/image.jpg`. The path in t
 
 `category` is one of `paintings`, `objects`, `furniture`, `food`.
 
-`series` is one of `machines`, `ports`, `cities`, `abstract`, `portrait`. It filters Paintings. It is ignored for the other categories.
+`series` is one of `motors`, `ports`, `cities`, `abstract`, `portrait`. It filters Paintings. It is ignored for the other categories.
 
 `order` is the sequence through the gallery. Lower numbers come first. Previous and next follow that order within the same category and wrap at the ends.
 
@@ -96,7 +96,7 @@ WhatsApp uses `054 707 3333` (`https://wa.me/972547073333`). A small button sits
 
 The public site URL defaults to `https://hrtf.co.il` in `astro.config.mjs`. Set `SITE_URL` only if the domain changes. The build writes a sitemap, canonical links, and a 1200×630 share image for the home page and for every work.
 
-`/works` redirects to `/paintings`. A series address such as `/works/series/machines` redirects to `/paintings/series/machines`. A single work stays at `/works/{slug}`.
+`/works` redirects to `/paintings`. A series address such as `/works/series/motors` redirects to `/paintings/series/motors`. The old Machines address redirects to Motors. A single work stays at `/works/{slug}`.
 
 ## Photographs
 

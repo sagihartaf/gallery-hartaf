@@ -1,7 +1,7 @@
 import { config, fields, collection } from '@keystatic/core';
 
 const series = [
-  { label: 'Machines', value: 'machines' },
+  { label: 'Motors', value: 'motors' },
   { label: 'Ports & Landscapes', value: 'ports' },
   { label: 'Cities', value: 'cities' },
   { label: 'Abstract', value: 'abstract' },
