@@ -1,9 +1,10 @@
 ---
+import HartafName from './HartafName.astro';
 import { gallery } from '../lib/contact';
 ---
 
 <footer class="site-footer">
-  <p>© Gallery Hartaf. {new Date().getFullYear()}</p>
+  <p>© Gallery <HartafName />. {new Date().getFullYear()}</p>
   <p class="footer-studio">{gallery.artist}</p>
   <p class="footer-links">
     <a href="/about">Info</a>

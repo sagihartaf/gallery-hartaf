@@ -12,11 +12,10 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
     <div class="header-left">
       <Wordmark />
       <nav class="nav" aria-label="Primary">
-        <a href="/" aria-current={path === '/' ? 'page' : undefined}>Index</a>
+        <a href="/" aria-current={path === '/' ? 'page' : undefined}>Gallery</a>
         <a href="/paintings" aria-current={path.startsWith('/paintings') || path.startsWith('/works') ? 'page' : undefined}>Shop</a>
         <a href="/about" aria-current={path.startsWith('/about') ? 'page' : undefined}>Info</a>
         <a href="/objects" aria-current={path.startsWith('/objects') ? 'page' : undefined}>Objects</a>
-        <button class="help-btn" type="button" data-help-toggle aria-expanded="false" aria-controls="help-panel">Help</button>
       </nav>
     </div>
     <div class="header-right">
@@ -44,28 +43,6 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
       </button>
     </div>
   </div>
-
-  <div class="help-panel" id="help-panel" hidden>
-    <p class="chrome">Need help?</p>
-    <a class="help-mail" href={enquireHref()}>{gallery.email}</a>
-    <p class="help-note">Write with the title of the work if you have one.</p>
-    <a class="help-row" href="/contact">
-      <strong>Studio contact</strong>
-      <span>Email and WhatsApp for a painting or an object.</span>
-    </a>
-    <a class="help-row" href={whatsappHref()} target="_blank" rel="noopener noreferrer">
-      <strong>WhatsApp</strong>
-      <span>{gallery.phone}</span>
-    </a>
-    <a class="help-row" href="/about">
-      <strong>The artist</strong>
-      <span>Studio, statement, and photographs.</span>
-    </a>
-    <a class="help-row" href={enquireHref()}>
-      <strong>Artist inquiries</strong>
-      <span>A work, a question, or a visit to the studio.</span>
-    </a>
-  </div>
 </header>
 
 <div class="menu-sheet" data-menu hidden>
@@ -74,11 +51,10 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
     <button class="icon-btn menu-close" type="button" data-menu-toggle aria-label="Close menu">×</button>
   </div>
   <nav>
-    <a href="/">Index</a>
+    <a href="/">Gallery</a>
     <a href="/paintings">Shop</a>
     <a href="/about">Info</a>
     <a href="/objects">Objects</a>
-    <a href="/contact">Help</a>
   </nav>
   <p class="menu-currency">Currency <span>USD</span></p>
   <a class="menu-saved" href={whatsappHref()} target="_blank" rel="noopener noreferrer">WhatsApp {gallery.phone}</a>

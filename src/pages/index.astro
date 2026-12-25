@@ -34,12 +34,12 @@ const jsonLd = Astro.site ? homeJsonLd(Astro.site, description) : undefined;
     </div>
     <p class="scene-hint" data-scene-hint>
       Scroll or drag to walk round
-      <span>Click a painting to look closer</span>
+      <span>Click a work to look closer</span>
     </p>
     <script is:inline>
       if (window.matchMedia('(max-width: 720px)').matches) {
         var hint = document.querySelector('[data-scene-hint]');
-        if (hint) hint.innerHTML = 'Swipe to walk round<span>Tap a painting to look closer</span>';
+        if (hint) hint.innerHTML = 'Swipe to walk round<span>Tap a work to look closer</span>';
       }
     </script>
     <div class="look-pill" data-look-pill>Look closer</div>

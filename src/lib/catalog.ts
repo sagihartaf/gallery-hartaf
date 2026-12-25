@@ -1,5 +1,6 @@
 import { getImage } from 'astro:assets';
 import { categories, categoryLabel, type CategoryId } from './categories';
+import { sculptureFor, type SculptureStand } from './sculptures';
 import { seriesLabel, seriesList, type SeriesId } from './series';
 import { getByCategory, getWorks, workPath, workPriceLabel, type Work } from './works';
 
@@ -19,6 +20,9 @@ export type CatalogWork = {
   height: number;
   price: string | null;
   sold: boolean;
+  model: string | null;
+  stand: 'wall' | SculptureStand;
+  heightCm: number | null;
 };
 
 export type CatalogCollection = {
@@ -43,6 +47,7 @@ export async function toCatalogWork(work: Work): Promise<CatalogWork> {
     work.data.category === 'paintings'
       ? seriesLabel(work.data.series)
       : categoryLabel(work.data.category);
+  const sculpture = sculptureFor(work.id);
   return {
     id: work.id,
     title: work.data.title,
@@ -59,6 +64,9 @@ export async function toCatalogWork(work: Work): Promise<CatalogWork> {
     height: work.data.image.height,
     price: workPriceLabel(work),
     sold: Boolean(work.data.sold),
+    model: sculpture?.model ?? null,
+    stand: sculpture?.stand ?? 'wall',
+    heightCm: sculpture?.heightCm ?? null,
   };
 }
 

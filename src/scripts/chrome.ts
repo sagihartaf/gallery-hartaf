@@ -29,8 +29,6 @@ function closeLayers() {
   qs<HTMLElement>('[data-search]')?.setAttribute('hidden', '');
   qs<HTMLElement>('[data-enquire]')?.setAttribute('hidden', '');
   qs<HTMLElement>('[data-menu]')?.setAttribute('hidden', '');
-  qs<HTMLElement>('#help-panel')?.setAttribute('hidden', '');
-  qs('[data-help-toggle]')?.setAttribute('aria-expanded', 'false');
   qs('[data-menu-toggle]')?.setAttribute('aria-expanded', 'false');
 }
 
@@ -57,16 +55,6 @@ function bindChrome() {
     const viewBtn = target.closest<HTMLButtonElement>('[data-view-set]');
     if (viewBtn?.dataset.viewSet === 'gallery' || viewBtn?.dataset.viewSet === 'list') {
       setView(viewBtn.dataset.viewSet);
-      return;
-    }
-    if (target.closest('[data-help-toggle]')) {
-      const panel = qs<HTMLElement>('#help-panel');
-      const open = panel?.hasAttribute('hidden');
-      closeLayers();
-      if (open && panel) {
-        panel.hidden = false;
-        qs('[data-help-toggle]')?.setAttribute('aria-expanded', 'true');
-      }
       return;
     }
     if (target.closest('[data-search-open]')) {
@@ -100,10 +88,6 @@ function bindChrome() {
     }
     if (target.closest('[data-search]') && !target.closest('.search-panel')) {
       qs<HTMLElement>('[data-search]')?.setAttribute('hidden', '');
-    }
-    if (!target.closest('.help-panel') && !target.closest('[data-help-toggle]')) {
-      qs<HTMLElement>('#help-panel')?.setAttribute('hidden', '');
-      qs('[data-help-toggle]')?.setAttribute('aria-expanded', 'false');
     }
   });
 
