@@ -8,8 +8,18 @@
   SITE_URL = "https://hrtf.co.il"
 
 [[redirects]]
+  from = "/paintings/series/machines"
+  to = "/paintings/series/motors"
+  status = 301
+
+[[redirects]]
   from = "/works"
   to = "/paintings"
+  status = 301
+
+[[redirects]]
+  from = "/works/series/machines"
+  to = "/paintings/series/motors"
   status = 301
 
 [[redirects]]

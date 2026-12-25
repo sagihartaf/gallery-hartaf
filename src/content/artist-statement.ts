@@ -7,6 +7,6 @@ export const artistStatement = {
   placeholder: true,
   paragraphs: [
     'The words for this statement are still to come from the artist.',
-    'Until then, only what the paintings already show: they are made in a studio in southern Israel, in oil, acrylic, and mixed media. Harbours, machines, cities, portraits, and large abstract canvases.',
+    'Until then, only what the paintings already show: they are made in a studio in southern Israel, in oil, acrylic, and mixed media. Harbours, motors, cities, portraits, and large abstract canvases.',
   ],
 };

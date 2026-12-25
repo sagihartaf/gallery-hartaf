@@ -1,5 +1,5 @@
 export const seriesList = [
-  { id: 'machines', label: 'Machines' },
+  { id: 'motors', label: 'Motors' },
   { id: 'ports', label: 'Ports & Landscapes' },
   { id: 'cities', label: 'Cities' },
   { id: 'abstract', label: 'Abstract' },

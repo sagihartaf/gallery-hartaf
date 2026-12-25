@@ -1,7 +1,7 @@
 import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 
-const series = ['machines', 'ports', 'cities', 'abstract', 'portrait'] as const;
+const series = ['motors', 'ports', 'cities', 'abstract', 'portrait'] as const;
 const categories = ['paintings', 'objects', 'furniture', 'food'] as const;
 
 const artworks = defineCollection({
