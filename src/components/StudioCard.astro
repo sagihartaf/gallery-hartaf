@@ -1,0 +1,11 @@
+---
+import { enquireHref, gallery } from '../lib/contact';
+---
+
+<aside class="studio-card" data-studio-card hidden>
+  <button class="close-card" type="button" data-card-close aria-label="Close">×</button>
+  <p class="chrome">Studio</p>
+  <h2>Write to the gallery</h2>
+  <p>Ask about a painting or an object. Include the title if you have one.</p>
+  <a class="mail" href={enquireHref()}>{gallery.email}</a>
+</aside>

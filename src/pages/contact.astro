@@ -7,28 +7,20 @@ const description = 'Write or send a WhatsApp message to Gallery Hartaf about a 
 ---
 
 <Base title="Contact — Gallery Hartaf" description={description} section="contact">
-  <article class="page">
-    <h1 class="page-title">Contact</h1>
-    <div class="prose">
-      <p>
-        For a painting, or a question about the work, write to the gallery
-        or send a WhatsApp message. Include the title if you have one.
-      </p>
-    </div>
-    <ul class="channels">
+  <article class="page-plain">
+    <p class="chrome">Studio</p>
+    <h1>Contact</h1>
+    <p>For a painting, or a question about the work, write to the gallery or send a WhatsApp message. Include the title if you have one.</p>
+    <div class="contact-list">
       {channels.map((channel) => (
-        <li>
-          <span class="channel-kicker">{channel.label}</span>
-          <a
-            class="channel-email"
-            href={channel.href}
-            target={channel.id === 'whatsapp' ? '_blank' : undefined}
-            rel={channel.id === 'whatsapp' ? 'noopener noreferrer' : undefined}
-          >
-            {channel.value}
-          </a>
-        </li>
+        <a
+          href={channel.href}
+          target={channel.id === 'whatsapp' ? '_blank' : undefined}
+          rel={channel.id === 'whatsapp' ? 'noopener noreferrer' : undefined}
+        >
+          {channel.value}
+        </a>
       ))}
-    </ul>
+    </div>
   </article>
 </Base>

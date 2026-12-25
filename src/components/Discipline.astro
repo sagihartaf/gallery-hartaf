@@ -1,8 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
-import WorkCard from './WorkCard.astro';
-import { getByCategory } from '../lib/works';
-import type { CategoryId } from '../lib/categories';
+import ViewSwitch from './ViewSwitch.astro';
+import ListView from './ListView.astro';
+import StudioCard from './StudioCard.astro';
+import { getCatalogCollections } from '../lib/catalog';
+import { categoryLabel, type CategoryId } from '../lib/categories';
 
 interface Props {
   category: CategoryId;
@@ -12,34 +14,54 @@ interface Props {
 }
 
 const { category, title, description, lede } = Astro.props;
-const items = await getByCategory(category);
+const collections = await getCatalogCollections();
+const collection = collections.find((entry) => entry.id === category);
+const works = collection?.works ?? [];
+const lineItems = works.map((work) => ({
+  id: work.id,
+  title: work.title,
+  href: work.href,
+  src: work.src,
+  price: work.price,
+  width: work.width,
+  height: work.height,
+}));
 ---
 
-<Base title={`${title} — Gallery Hartaf`} description={description} section={category}>
-  <article class="page discipline">
-    {items.length === 0 ? (
-      <>
-        <p class="kicker">New works in preparation</p>
-        <h1 class="page-title">{title}</h1>
-        <div class="prose">
-          <p>{lede}</p>
-        </div>
-        <p class="more"><a href="/paintings">View the paintings</a></p>
-      </>
-    ) : (
-      <>
-        <h1 class="page-title reveal">{title}</h1>
-        <div class="hang">
-          {items.map((work, index) => (
-            <WorkCard
-              work={work}
-              sizes="(min-width: 1120px) 28vw, (min-width: 740px) 44vw, 92vw"
-              priority={index < 2}
-              delay={index % 3}
-            />
-          ))}
-        </div>
-      </>
-    )}
-  </article>
+<Base title={`${title} — Gallery Hartaf`} description={description} section={category} scene={works.length > 0}>
+  {works.length === 0 ? (
+    <div class="empty-state">
+      <p class="chrome">Empty pegs</p>
+      <h1>Nothing hung here yet</h1>
+      <p class="chrome">{lede}</p>
+      <p><a href="/paintings">Have a look round the paintings →</a></p>
+    </div>
+  ) : (
+    <>
+      <ViewSwitch />
+      <header class="collection-hero">
+        <p class="chrome"><a href="/paintings">← All collections</a></p>
+        <h1>{categoryLabel(category)}</h1>
+        <p>{lede}</p>
+      </header>
+      <div class="line-stage" data-line data-line-mode="collection">
+        <svg class="line-wire" aria-hidden="true"><path data-wire fill="none" stroke="#555" stroke-width="1.2"></path></svg>
+      </div>
+      <div class="line-caption">
+        <h2 class="line-title" data-line-title>{works[0]?.title}</h2>
+        <p class="chrome visually-hidden" data-line-sub data-lock="on">Tap the middle sheet to open</p>
+        <div class="sway"><i><b data-sway></b></i><span class="chrome">Sway</span></div>
+      </div>
+      <div class="line-meta">
+        <p class="line-count" data-line-count>01 —— {String(works.length).padStart(2, '0')}</p>
+        <p class="chrome">Tap the middle sheet to open</p>
+      </div>
+      {collection && <ListView collections={[collection]} />}
+      <StudioCard />
+      <script type="application/json" id="line-data" set:html={JSON.stringify(lineItems)} />
+      <script>
+        import '../scripts/line';
+      </script>
+    </>
+  )}
 </Base>
