@@ -1,0 +1,36 @@
+---
+import type { CatalogCollection } from '../lib/catalog';
+import { collectionCountLabel } from '../lib/catalog';
+
+interface Props {
+  collections: CatalogCollection[];
+}
+
+const { collections } = Astro.props;
+---
+
+<div class="list-view" data-list-view hidden>
+  {collections.map((collection) => (
+    <section class="list-collection">
+      <header class="list-head">
+        <h2>{collection.title}</h2>
+        <span>{collectionCountLabel(collection.count)}</span>
+        <a href={collection.href}>All {collection.count} →</a>
+      </header>
+      <ul>
+        {collection.works.map((work) => (
+          <li>
+            <a class="list-row" href={work.href}>
+              <img src={work.src} alt="" width={work.width} height={work.height} />
+              <span>
+                <strong>{work.title}</strong>
+                <em>{collection.title}</em>
+              </span>
+              <i aria-hidden="true">→</i>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</div>

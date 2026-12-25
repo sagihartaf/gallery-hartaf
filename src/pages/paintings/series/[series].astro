@@ -1,6 +1,9 @@
 ---
 import Base from '../../../layouts/Base.astro';
-import WorksBrowser from '../../../components/WorksBrowser.astro';
+import ViewSwitch from '../../../components/ViewSwitch.astro';
+import ListView from '../../../components/ListView.astro';
+import StudioCard from '../../../components/StudioCard.astro';
+import { getCatalogCollections } from '../../../lib/catalog';
 import { seriesList, seriesLabel, isSeries } from '../../../lib/series';
 
 export function getStaticPaths() {
@@ -12,13 +15,49 @@ if (!isSeries(series)) {
   throw new Error(`Unknown series: ${series}`);
 }
 
+const collections = await getCatalogCollections();
+const collection = collections.find((entry) => entry.id === series);
 const label = seriesLabel(series);
+const works = collection?.works ?? [];
+const lineItems = works.map((work) => ({
+  id: work.id,
+  title: work.title,
+  href: work.href,
+  src: work.src,
+  price: work.price,
+  width: work.width,
+  height: work.height,
+}));
 ---
 
 <Base
   title={`${label} — Gallery Hartaf`}
   description={`Paintings by Shmuel Hartaf in ${label}.`}
   section="paintings"
+  scene
 >
-  <WorksBrowser active={series} />
+  <ViewSwitch />
+  <header class="collection-hero">
+    <p class="chrome"><a href="/paintings">← All collections</a></p>
+    <h1>{label}</h1>
+    <p>{works.length} paintings by Shmuel Hartaf. Oil, acrylic, and mixed media from a studio in southern Israel.</p>
+  </header>
+  <div class="line-stage" data-line data-line-mode="collection">
+    <svg class="line-wire" aria-hidden="true"><path data-wire fill="none" stroke="#555" stroke-width="1.2"></path></svg>
+  </div>
+  <div class="line-caption">
+    <h2 class="line-title" data-line-title>{works[0]?.title}</h2>
+    <p class="chrome visually-hidden" data-line-sub data-lock="on">Tap the middle sheet to open</p>
+    <div class="sway"><i><b data-sway></b></i><span class="chrome">Sway</span></div>
+  </div>
+  <div class="line-meta">
+    <p class="line-count" data-line-count>01 —— {String(works.length).padStart(2, '0')}</p>
+    <p class="chrome">Tap the middle sheet to open</p>
+  </div>
+  {collection && <ListView collections={[collection]} />}
+  <StudioCard />
+  <script type="application/json" id="line-data" set:html={JSON.stringify(lineItems)} />
+  <script>
+    import '../../../scripts/line';
+  </script>
 </Base>

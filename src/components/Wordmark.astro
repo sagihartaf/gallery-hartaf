@@ -5,7 +5,6 @@ interface Props {
 const { href = '/' } = Astro.props;
 ---
 
-<a class="wordmark" href={href}>
-  <span>G<em>all</em>ery</span>
-  <span>H<em>art</em>af</span>
+<a class="mark" href={href} aria-label="Gallery Hartaf">
+  <span class="mark-glyph" aria-hidden="true">H</span>
 </a>

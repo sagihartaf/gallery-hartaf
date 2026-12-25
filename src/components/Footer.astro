@@ -1,19 +1,13 @@
 ---
-import Wordmark from './Wordmark.astro';
-import { enquireHref, gallery } from '../lib/contact';
+import { gallery } from '../lib/contact';
 ---
 
 <footer class="site-footer">
-  <div class="frame footer-bar">
-    <Wordmark />
-    <a class="footer-mail" href={enquireHref()}>{gallery.email}</a>
-    <nav class="footer-nav" aria-label="Footer">
-      <a href="/paintings">Paintings</a>
-      <a href="/objects">Objects</a>
-      <a href="/furniture">Furniture</a>
-      <a href="/food">Food</a>
-      <a href="/about">About</a>
-      <a href="/contact">Contact</a>
-    </nav>
-  </div>
+  <p>© Gallery Hartaf. {new Date().getFullYear()}</p>
+  <p class="footer-studio">{gallery.artist}</p>
+  <p class="footer-links">
+    <a href="/about">Info</a>
+    <a href="/contact">Contact</a>
+    <a href={`mailto:${gallery.email}`}>{gallery.email}</a>
+  </p>
 </footer>

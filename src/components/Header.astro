@@ -1,68 +1,127 @@
 ---
 import Wordmark from './Wordmark.astro';
-import { enquireHref } from '../lib/contact';
-import { categories, type CategoryId } from '../lib/categories';
+import { enquireHref, gallery, whatsappHref } from '../lib/contact';
+import { getCatalogWorks } from '../lib/catalog';
 
-interface Props {
-  section?: CategoryId | 'about' | 'contact';
-}
-
-const { section } = Astro.props;
+const works = await getCatalogWorks();
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
-const isHome = path === '/';
-
-const resolved =
-  section ??
-  (path.startsWith('/paintings')
-    ? 'paintings'
-    : path.startsWith('/objects')
-      ? 'objects'
-      : path.startsWith('/furniture')
-        ? 'furniture'
-        : path.startsWith('/food')
-          ? 'food'
-          : path.startsWith('/about')
-            ? 'about'
-            : path.startsWith('/contact')
-              ? 'contact'
-              : undefined);
-
-const studio = [
-  { href: '/about', id: 'about', label: 'About' },
-  { href: '/contact', id: 'contact', label: 'Contact' },
-];
 ---
 
 <header class="site-header">
-  <div class="frame header-bar">
-    {isHome ? (
-      <h1 class="brand"><Wordmark /></h1>
-    ) : (
-      <p class="brand"><Wordmark /></p>
-    )}
-    <nav class="nav" aria-label="Primary">
-      <div class="nav-set">
-        {categories.map((category) => (
-          <a href={category.path} aria-current={resolved === category.id ? 'page' : undefined}>
-            {category.label}
-          </a>
-        ))}
-      </div>
-      <div class="nav-set nav-set-quiet">
-        {studio.map((link) => (
-          <a href={link.href} aria-current={resolved === link.id ? 'page' : undefined}>
-            {link.label}
-          </a>
-        ))}
-      </div>
-    </nav>
-    <a class="enquire" href={enquireHref()}>Enquire</a>
+  <div class="header-bar">
+    <div class="header-left">
+      <Wordmark />
+      <nav class="nav" aria-label="Primary">
+        <a href="/" aria-current={path === '/' ? 'page' : undefined}>Index</a>
+        <a href="/paintings" aria-current={path.startsWith('/paintings') || path.startsWith('/works') ? 'page' : undefined}>Shop</a>
+        <a href="/about" aria-current={path.startsWith('/about') ? 'page' : undefined}>Info</a>
+        <a href="/objects" aria-current={path.startsWith('/objects') ? 'page' : undefined}>Objects</a>
+        <button class="help-btn" type="button" data-help-toggle aria-expanded="false" aria-controls="help-panel">Help</button>
+      </nav>
+    </div>
+    <div class="header-right">
+      <button class="search-pill" type="button" data-search-open>
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M16 16.5 20 20.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        <span>Search</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <span class="currency" aria-label="Prices in US dollars">USD <svg viewBox="0 0 12 8" width="8" height="6" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span>
+      <button class="icon-btn search-mobile" type="button" data-search-open aria-label="Search">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M16 16.5 20 20.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+      <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Switch to dark mode">
+        <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15.2 4.4A7.6 7.6 0 1 0 19.6 15 6.2 6.2 0 0 1 15.2 4.4Z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+      <a class="icon-btn hide-mobile" href={whatsappHref()} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp the studio">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3.15A8.2 8.2 0 0 0 3.8 11.3c0 1.45.38 2.8 1.05 4L3.7 20.7l5.5-1.44a8.2 8.2 0 0 0 2.8.5 8.2 8.2 0 0 0 0-16.4Zm0 1.5a6.7 6.7 0 0 1 0 13.4c-.9 0-1.9-.2-2.9-.7l-.35-.18-3.25.85.87-3.15-.2-.36a6.6 6.6 0 0 1-1-3.4A6.7 6.7 0 0 1 12 4.65Z"/></svg>
+      </a>
+      <button class="icon-btn enquire-btn" type="button" data-enquire-open aria-label="Enquire">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7.5h16v11H4z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 7.5 12 13l8-5.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+      <button class="icon-btn menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-label="Open menu">
+        <span></span><span></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="help-panel" id="help-panel" hidden>
+    <p class="chrome">Need help?</p>
+    <a class="help-mail" href={enquireHref()}>{gallery.email}</a>
+    <p class="help-note">Write with the title of the work if you have one.</p>
+    <a class="help-row" href="/contact">
+      <strong>Studio contact</strong>
+      <span>Email and WhatsApp for a painting or an object.</span>
+    </a>
+    <a class="help-row" href={whatsappHref()} target="_blank" rel="noopener noreferrer">
+      <strong>WhatsApp</strong>
+      <span>{gallery.phone}</span>
+    </a>
+    <a class="help-row" href="/about">
+      <strong>The artist</strong>
+      <span>Studio, statement, and photographs.</span>
+    </a>
+    <a class="help-row" href={enquireHref()}>
+      <strong>Artist inquiries</strong>
+      <span>A work, a question, or a visit to the studio.</span>
+    </a>
   </div>
 </header>
-<script is:inline>
-  (function () {
-    var header = document.querySelector('.site-header');
-    if (!header) return;
-    document.documentElement.style.setProperty('--header', header.offsetHeight + 'px');
-  })();
-</script>
+
+<div class="menu-sheet" data-menu hidden>
+  <div class="menu-top">
+    <Wordmark />
+    <button class="icon-btn menu-close" type="button" data-menu-toggle aria-label="Close menu">×</button>
+  </div>
+  <nav>
+    <a href="/">Index</a>
+    <a href="/paintings">Shop</a>
+    <a href="/about">Info</a>
+    <a href="/objects">Objects</a>
+    <a href="/contact">Help</a>
+  </nav>
+  <p class="menu-currency">Currency <span>USD</span></p>
+  <a class="menu-saved" href={whatsappHref()} target="_blank" rel="noopener noreferrer">WhatsApp {gallery.phone}</a>
+</div>
+
+<div class="search-layer" data-search hidden>
+  <div class="search-panel">
+    <label class="visually-hidden" for="site-search">Search works</label>
+    <input id="site-search" type="search" placeholder="Search" data-search-input autocomplete="off" />
+    <p class="chrome">Browse collections</p>
+    <div class="search-chips">
+      <a href="/paintings">Paintings</a>
+      <a href="/paintings/series/machines">Machines</a>
+      <a href="/paintings/series/ports">Ports & Landscapes</a>
+      <a href="/paintings/series/cities">Cities</a>
+      <a href="/paintings/series/abstract">Abstract</a>
+      <a href="/paintings/series/portrait">Portrait</a>
+      <a href="/objects">Objects</a>
+    </div>
+    <ul class="search-results" data-search-results></ul>
+  </div>
+</div>
+
+<div class="enquire-layer" data-enquire hidden>
+  <button class="enquire-veil" type="button" data-enquire-close aria-label="Close enquiry"></button>
+  <aside class="enquire-drawer" role="dialog" aria-labelledby="enquire-title">
+    <header>
+      <h2 id="enquire-title">Enquire</h2>
+      <p class="chrome">The studio</p>
+      <button class="drawer-close" type="button" data-enquire-close aria-label="Close">×</button>
+    </header>
+    <div class="enquire-body">
+      <p class="chrome">Write to the studio</p>
+      <h3>Ask about a work</h3>
+      <p>Email or WhatsApp the gallery. Include the title if you have one.</p>
+      <a class="enquire-mail" href={enquireHref()}>{gallery.email}</a>
+      <a class="enquire-wa" href={whatsappHref()} target="_blank" rel="noopener noreferrer">WhatsApp {gallery.phone}</a>
+    </div>
+    <footer>
+      <a class="solid-btn" href={enquireHref()}>Write to the studio</a>
+      <a class="keep-looking" href="/paintings" data-enquire-close>Keep looking</a>
+    </footer>
+  </aside>
+</div>
+
+<script type="application/json" id="search-data" set:html={JSON.stringify(works.map((work) => ({ title: work.title, href: work.href, collection: work.collectionTitle, src: work.src })))} />

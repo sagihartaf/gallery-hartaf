@@ -5,9 +5,9 @@ import sharp from 'sharp';
 const root = resolve('src/content/artworks');
 const outDir = resolve('public/og');
 const fonts = resolve('node_modules/@fontsource');
-const serif = `${fonts}/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff`;
-const italic = `${fonts}/cormorant-garamond/files/cormorant-garamond-latin-600-italic.woff`;
-const sans = `${fonts}/jost/files/jost-latin-300-normal.woff`;
+const serif = `${fonts}/anton/files/anton-latin-400-normal.woff`;
+const italic = `${fonts}/newsreader/files/newsreader-latin-400-italic.woff`;
+const sans = `${fonts}/newsreader/files/newsreader-latin-400-normal.woff`;
 
 mkdirSync(outDir, { recursive: true });
 
@@ -35,21 +35,17 @@ function overlay({ title, subtitle, mark }) {
 <svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <style><![CDATA[
-      @font-face { font-family: "CG"; src: url("${serif}"); font-weight: 500; }
-      @font-face { font-family: "CGI"; src: url("${italic}"); font-weight: 600; font-style: italic; }
-      @font-face { font-family: "Jost"; src: url("${sans}"); font-weight: 300; }
+      @font-face { font-family: "CG"; src: url("${serif}"); font-weight: 400; }
+      @font-face { font-family: "CGI"; src: url("${italic}"); font-weight: 400; font-style: italic; }
+      @font-face { font-family: "Jost"; src: url("${sans}"); font-weight: 400; }
     ]]></style>
   </defs>
-  <rect x="0" y="470" width="1200" height="160" fill="#f6f3ee"/>
-  <text x="56" y="548" font-family="CG" font-size="${titleSize}" fill="#1c1916">${
-    title === 'Gallery Hartaf'
-      ? 'Gallery <tspan font-family="CGI" fill="#7a5c3a">Hartaf</tspan>'
-      : esc(title)
-  }</text>
-  <text x="56" y="588" font-family="Jost" font-size="22" fill="#5c564c">${esc(subtitle)}</text>
+  <rect x="0" y="470" width="1200" height="160" fill="#f2f2f0"/>
+  <text x="56" y="548" font-family="CG" font-size="${titleSize}" fill="#111110">${esc(title)}</text>
+  <text x="56" y="588" font-family="Jost" font-size="22" fill="#686865">${esc(subtitle)}</text>
   ${
     mark
-      ? `<text x="1144" y="556" text-anchor="end" font-family="CG" font-size="32" fill="#1c1916">Gallery <tspan font-family="CGI" fill="#7a5c3a">Hartaf</tspan></text>`
+      ? `<text x="1144" y="556" text-anchor="end" font-family="CG" font-size="32" fill="#111110">Hartaf</text>`
       : ''
   }
 </svg>`;
@@ -68,7 +64,7 @@ async function compose(imagePath, text) {
     .resize(width, height, { fit: 'inside' })
     .toBuffer();
   const base = sharp({
-    create: { width: 1200, height: 630, channels: 3, background: '#f6f3ee' },
+    create: { width: 1200, height: 630, channels: 3, background: '#f2f2f0' },
   });
   return base
     .composite([

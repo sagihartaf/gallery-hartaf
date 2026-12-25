@@ -1,10 +1,40 @@
 ---
 import Base from '../../layouts/Base.astro';
-import WorksBrowser from '../../components/WorksBrowser.astro';
+import ViewSwitch from '../../components/ViewSwitch.astro';
+import ListView from '../../components/ListView.astro';
+import StudioCard from '../../components/StudioCard.astro';
+import { getCatalogCollections } from '../../lib/catalog';
 
-const description = 'Paintings by Shmuel Hartaf: machines, ports and landscapes, cities, abstracts, and portrait.';
+const collections = (await getCatalogCollections()).filter((collection) => collection.kind === 'series');
+const lineItems = collections.map((collection) => ({
+  id: collection.id,
+  title: collection.title,
+  href: collection.href,
+  src: collection.cover,
+  price: `${collection.count} works — tap to open`,
+  width: collection.works[0]?.width ?? 800,
+  height: collection.works[0]?.height ?? 1000,
+}));
 ---
 
-<Base title="Paintings — Gallery Hartaf" description={description} section="paintings">
-  <WorksBrowser />
+<Base title="Paintings — Gallery Hartaf" description="Paintings by Shmuel Hartaf: machines, ports and landscapes, cities, abstracts, and portrait." section="paintings" scene>
+  <ViewSwitch />
+  <div class="line-stage" data-line data-line-mode="shop">
+    <svg class="line-wire" aria-hidden="true"><path data-wire fill="none" stroke="#555" stroke-width="1.2"></path></svg>
+  </div>
+  <div class="line-caption">
+    <h1 class="line-title" data-line-title>{collections[0]?.title}</h1>
+    <p class="chrome" data-line-sub>{collections[0] ? `${collections[0].count} works — tap to open` : ''}</p>
+    <div class="sway"><i><b data-sway></b></i><span class="chrome">Sway</span></div>
+  </div>
+  <div class="line-meta">
+    <p class="line-count" data-line-count>01 —— {String(collections.length).padStart(2, '0')}</p>
+    <p class="chrome">Drag to run the line</p>
+  </div>
+  <ListView collections={collections} />
+  <StudioCard />
+  <script type="application/json" id="line-data" set:html={JSON.stringify(lineItems)} />
+  <script>
+    import '../../scripts/line';
+  </script>
 </Base>

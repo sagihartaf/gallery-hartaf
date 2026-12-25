@@ -1,12 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
-import HeroSlider from '../components/HeroSlider.astro';
-import WorkCard from '../components/WorkCard.astro';
-import { getByCategory } from '../lib/works';
+import ViewSwitch from '../components/ViewSwitch.astro';
+import ListView from '../components/ListView.astro';
+import StudioCard from '../components/StudioCard.astro';
+import { getCatalogCollections } from '../lib/catalog';
 import { homeJsonLd } from '../lib/seo';
 
-const paintings = await getByCategory('paintings');
-const selected = paintings.filter((work) => work.data.featured);
+const collections = await getCatalogCollections();
 const description =
   'Paintings by Shmuel Hartaf. Oil, acrylic, and mixed media from a studio in southern Israel.';
 const jsonLd = Astro.site ? homeJsonLd(Astro.site, description) : undefined;
@@ -18,27 +18,36 @@ const jsonLd = Astro.site ? homeJsonLd(Astro.site, description) : undefined;
   ogImage="/og/home.jpg"
   ogAlt="Gallery Hartaf, paintings by Shmuel Hartaf"
   jsonLd={jsonLd}
+  scene
 >
-  <HeroSlider works={paintings} />
-
-  <section class="page lede reveal">
-    <p>Paintings by Shmuel Hartaf, from a studio in southern Israel.</p>
-    <a href="/about">About the artist</a>
+  <ViewSwitch />
+  <section class="scene" aria-label="Gallery rotunda">
+    <canvas class="scene-canvas" data-rotunda></canvas>
+    <div class="walk-caption">
+      <p class="chrome">You are walking past</p>
+      <h1 class="collection-name" data-walk-title>{collections[0]?.title ?? 'Paintings'}</h1>
+      <a class="enter-link" data-enter-collection href={collections[0]?.href ?? '/paintings'}>Enter the collection →</a>
+    </div>
+    <div class="scene-arrows">
+      <button type="button" data-walk-prev aria-label="Previous collection">←</button>
+      <button type="button" data-walk-next aria-label="Next collection">→</button>
+    </div>
+    <p class="scene-hint" data-scene-hint>
+      Scroll or drag to walk round
+      <span>Click a painting to look closer</span>
+    </p>
+    <script is:inline>
+      if (window.matchMedia('(max-width: 720px)').matches) {
+        var hint = document.querySelector('[data-scene-hint]');
+        if (hint) hint.innerHTML = 'Swipe to walk round<span>Tap a painting to look closer</span>';
+      }
+    </script>
+    <div class="look-pill" data-look-pill>Look closer</div>
   </section>
-
-  {selected.length > 0 && (
-    <section class="page section" aria-labelledby="selected-heading">
-      <h2 class="section-title reveal" id="selected-heading">Selected works</h2>
-      <div class="hang hang-home">
-        {selected.map((work, index) => (
-          <WorkCard
-            work={work}
-            sizes="(min-width: 1120px) 46vw, (min-width: 740px) 46vw, 92vw"
-            delay={index % 2}
-          />
-        ))}
-      </div>
-      <p class="more"><a href="/paintings">All paintings</a></p>
-    </section>
-  )}
+  <ListView collections={collections} />
+  <StudioCard />
+  <script type="application/json" id="rotunda-data" set:html={JSON.stringify({ collections })} />
+  <script>
+    import '../scripts/rotunda';
+  </script>
 </Base>

@@ -8,8 +8,9 @@ import { getWorks, neighbours, workAlt, workPath, workPriceLabel } from '../../l
 import { categoryLabel } from '../../lib/categories';
 import { seriesLabel } from '../../lib/series';
 import { canvasCentimetres } from '../../lib/dimensions';
-import { contactChannels, gallery } from '../../lib/contact';
+import { enquireHref, gallery, whatsappHref } from '../../lib/contact';
 import { artworkJsonLd } from '../../lib/seo';
+import { toCatalogWork } from '../../lib/catalog';
 
 export async function getStaticPaths() {
   const works = await getWorks();
@@ -23,13 +24,14 @@ if (!work) {
   throw new Error(`Missing artwork: ${slug}`);
 }
 
-const { prev, next } = neighbours(
-  works.filter((entry) => entry.data.category === work.data.category),
-  work.id,
+const same = works.filter((entry) =>
+  work.data.category === 'paintings'
+    ? entry.data.category === 'paintings' && entry.data.series === work.data.series
+    : entry.data.category === work.data.category,
 );
-const channels = contactChannels(work.data.title);
-const email = channels.find((channel) => channel.id === 'email');
-const whatsapp = channels.find((channel) => channel.id === 'whatsapp');
+const { prev, next } = neighbours(same, work.id);
+const related = same.filter((entry) => entry.id !== work.id).slice(0, 4);
+const relatedCards = await Promise.all(related.map(toCatalogWork));
 const description = `${work.data.title}. ${work.data.medium}, ${work.data.size}. A work by Shmuel Hartaf.`;
 const cm = canvasCentimetres(work.data.size, work.data.image.width, work.data.image.height);
 const isPainting = work.data.category === 'paintings';
@@ -37,6 +39,8 @@ const price = workPriceLabel(work);
 const rendered = await getImage({ src: work.data.image, width: 1600, format: 'jpg' });
 const pageUrl = Astro.site ? new URL(workPath(work), Astro.site).href : workPath(work);
 const imageUrl = Astro.site ? new URL(rendered.src, Astro.site).href : rendered.src;
+const collectionTitle = isPainting ? seriesLabel(work.data.series) : categoryLabel(work.data.category);
+const collectionHref = isPainting ? `/paintings/series/${work.data.series}` : `/${work.data.category}`;
 const jsonLd = Astro.site
   ? artworkJsonLd({
       site: Astro.site,
@@ -60,101 +64,104 @@ const jsonLd = Astro.site
   whatsappTitle={work.data.title}
   jsonLd={jsonLd}
 >
-  <article class="page">
-    <div class="work-layout">
-      <div class="work-views">
+  <article class="work-page">
+    <div class="work-grid">
+      <div class="work-visual" data-work-visual>
+        <div class="painting-panel">
+          <Image
+            src={work.data.image}
+            alt={workAlt(work, { detail: true })}
+            widths={[640, 960, 1280, 1800, 2400]}
+            sizes="(min-width: 900px) 42vw, 94vw"
+            class="work-img"
+            priority
+          />
+        </div>
         {cm && (
-          <>
-            <input class="view-radio" type="radio" name="presentation" id="show-painting" checked />
-            <input class="view-radio" type="radio" name="presentation" id="show-wall" />
-            <div class="view-switch" role="radiogroup" aria-label="Presentation">
-              <label for="show-painting">The painting</label>
-              <label for="show-wall">On a wall</label>
-            </div>
-          </>
+          <div class="room-panel">
+            <WallView
+              src={work.data.image as ImageMetadata}
+              alt={`${workAlt(work)} shown at scale on a gallery wall`}
+              widthCm={cm.width}
+              heightCm={cm.height}
+            />
+            <p class="chrome">To scale. The bench is 200 cm wide. The figure is 170 cm.</p>
+          </div>
         )}
-        <div class="view-panels">
-          <figure class="work-figure panel-painting">
-            <span class="media work-frame" data-parallax>
-              <Image
-                src={work.data.image}
-                alt={workAlt(work, { detail: true })}
-                widths={[640, 960, 1280, 1800, 2400]}
-                sizes="(min-width: 900px) 68vw, 94vw"
-                class="work-img"
-                transition:name={`work-${work.id}`}
-                priority
-              />
-            </span>
-          </figure>
-          {cm && (
-            <div class="panel-wall">
-              <WallView
-                src={work.data.image as ImageMetadata}
-                alt={`${workAlt(work)} shown at scale on a gallery wall`}
-                widthCm={cm.width}
-                heightCm={cm.height}
-              />
-              <p class="wall-note">To scale. The bench is 200 cm wide. The figure is 170 cm.</p>
-            </div>
-          )}
+        <div class="work-bar">
+          <span>1/1</span>
+          {cm ? (
+            <button class="room-btn" type="button" data-room-toggle>
+              <span class="cube" aria-hidden="true">▣</span>
+              View In Room
+            </button>
+          ) : <span></span>}
+          <a class="save" href={whatsappHref(work.data.title)} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp about this work">✆</a>
         </div>
       </div>
-      <div class="work-meta reveal">
-        <h1 class="work-title">{work.data.title}</h1>
-        <dl class="specs">
-          <div>
-            <dt>Medium</dt>
-            <dd>{work.data.medium}</dd>
-          </div>
-          <div>
-            <dt>Size</dt>
-            <dd>{work.data.size}</dd>
-          </div>
-          {price && (
-            <div>
-              <dt>Price</dt>
-              <dd>{price}</dd>
-            </div>
-          )}
-          {isPainting && (
-            <div>
-              <dt>Series</dt>
-              <dd>
-                <a href={`/paintings/series/${work.data.series}`}>{seriesLabel(work.data.series)}</a>
-              </dd>
-            </div>
-          )}
-          {!isPainting && (
-            <div>
-              <dt>Category</dt>
-              <dd>
-                <a href={`/${work.data.category}`}>{categoryLabel(work.data.category)}</a>
-              </dd>
-            </div>
-          )}
-        </dl>
+      <div class="work-buy">
+        <a class="back-link" href={collectionHref}>← {collectionTitle}</a>
+        <h1 class="work-kicker">{collectionTitle}</h1>
+        <p class="work-title">{work.data.title}</p>
+        <p class="work-blurb">
+          {work.data.title} is a {categoryLabel(work.data.category).toLowerCase().replace(/s$/, '')} by Shmuel Hartaf. {work.data.medium}, {work.data.size}. From a studio in southern Israel.
+        </p>
+        {price && <p class="work-price">{price}</p>}
         <div class="enquire-row">
-          {email && <a class="enquire" href={email.href}>Enquire</a>}
-          {whatsapp && (
-            <a class="wa-text" href={whatsapp.href} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-          )}
+          <a class="solid-btn" href={enquireHref(work.data.title)}>Enquire</a>
         </div>
-        <p class="enquire-note">{gallery.email}</p>
+        <p style="margin-top:0.9rem">
+          <a class="wa-link" href={whatsappHref(work.data.title)} target="_blank" rel="noopener noreferrer">WhatsApp {gallery.phone}</a>
+        </p>
+        <div class="accordions">
+          <details open>
+            <summary>Medium & size <span>+</span></summary>
+            <p>{work.data.medium}. {work.data.size}.</p>
+          </details>
+          <details>
+            <summary>Studio <span>+</span></summary>
+            <p>The work is in the studio in southern Israel. Write or send a WhatsApp message to ask about it.</p>
+          </details>
+          <details>
+            <summary>Contact <span>+</span></summary>
+            <p>{gallery.email}. WhatsApp {gallery.phone}.</p>
+          </details>
+        </div>
+        {prev && next && prev.id !== work.id && (
+          <p style="margin-top:1.4rem">
+            <a href={workPath(prev)}>← {prev.data.title}</a>
+            {' · '}
+            <a href={workPath(next)}>{next.data.title} →</a>
+          </p>
+        )}
       </div>
     </div>
 
-    {prev && next && prev.id !== work.id && (
-      <nav class="walk" data-walk aria-label="Other works">
-        <a href={workPath(prev)} data-prev>
-          <span class="walk-kicker">Previous</span>
-          <span class="walk-title">{prev.data.title}</span>
-        </a>
-        <a href={workPath(next)} data-next>
-          <span class="walk-kicker">Next</span>
-          <span class="walk-title">{next.data.title}</span>
-        </a>
-      </nav>
+    <section class="also collection-back">
+      <h2>The collection</h2>
+      <p><a href={collectionHref}>See every work in {collectionTitle} →</a></p>
+    </section>
+
+    {relatedCards.length > 0 && (
+      <section class="also">
+        <h2>You may also like</h2>
+        <div class="also-grid">
+          {relatedCards.map((card) => (
+            <a href={card.href}>
+              <img src={card.src} alt={card.title} width={card.width} height={card.height} />
+              <strong>{card.title}</strong>
+              <span>{card.collectionTitle}</span>
+            </a>
+          ))}
+        </div>
+      </section>
     )}
   </article>
+  <script>
+    document.addEventListener('click', (event) => {
+      const btn = (event.target as HTMLElement | null)?.closest('[data-room-toggle]');
+      if (!btn) return;
+      document.querySelector('[data-work-visual]')?.classList.toggle('is-room');
+    });
+  </script>
 </Base>
